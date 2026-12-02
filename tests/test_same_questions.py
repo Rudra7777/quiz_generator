@@ -352,14 +352,16 @@ def test_as_typed_sheet(same_papers, tmp_path):
     scores = {str(row[0].value): row[6].value for row in wb["Scores"].iter_rows(min_row=2)}
     typed_by_roll = {str(row[ROLL_COL]).strip(): row for _, row in df.iterrows()}
     rows = list(ws.iter_rows(min_row=4, values_only=False))
-    assert len(rows) == 2 * len(df)
-    for cells, bank_cells in zip(rows[::2], rows[1::2]):
+    assert len(rows) == 3 * len(df)
+    for cells, correct_cells, bank_cells in zip(rows[::3], rows[1::3], rows[2::3]):
         roll = str(cells[0].value)
         src = typed_by_roll[roll]
         positions = same_papers.sets[cells[2].value]
+        assert correct_cells[2].value == "Correct →"
         assert bank_cells[2].value == "Bank Q →"
         for i in range(1, 21):
             cell = cells[2 + i]
+            assert correct_cells[2 + i].value == positions[i - 1].answer
             assert bank_cells[2 + i].value == f"Q{positions[i - 1].question_no:02d}"
             assert cell.value == src[answer_column(i)]
             if cell.value is not None:
@@ -393,7 +395,7 @@ def test_non_contiguous_bank_scores_end_to_end(tmp_path):
     wb = _scored_workbook(report, path, bank, tmp_path)
     strip = [c.value for c in wb["Faculty_Report"][1] if c.value]
     assert strip == [f"Q{n:02d}" for n in sorted(numbers)]
-    assert wb["As_Typed"].max_row == 3 + 2 * len(df)
+    assert wb["As_Typed"].max_row == 3 + 3 * len(df)
 
 
 def test_old_papers_have_no_as_typed_sheet(tmp_path):
@@ -495,3 +497,32 @@ def test_note_row_is_ignored_but_bad_data_row_is_named(bank20, tmp_path):
                                     setattr(ws.cell(row=6, column=8), "value", None)))
     with pytest.raises(ValueError, match="row 6"):
         read_set_map(str(path))
+
+
+def test_set_map_shows_bank_answer_and_texts(bank20, tmp_path):
+    sets, path = _papers_file(bank20, tmp_path)
+    ws = load_workbook(path)["Set_Map"]
+    assert [c.value for c in ws[3]] == [
+        "Set", "Set Position", "Question Bank Number",
+        "Position A", "Position B", "Position C", "Position D",
+        "Set Answer", "Correct Answer", "Question Text", "Correct Answer Text"]
+    bank = {q.question_no: q for q in bank20.get_all()}
+    for values in ws.iter_rows(min_row=4, values_only=True):
+        q = bank[values[2]]
+        assert values[8] == q.answer
+        assert values[9] == q.question_text
+        assert values[10] == getattr(q, f"option_{q.answer.lower()}")
+        # the set's answer slot holds the bank's correct option
+        assert values[3 + "ABCD".index(values[7])] == q.answer
+
+
+def test_old_set_map_headers_still_read(bank20, tmp_path):
+    sets, path = _papers_file(bank20, tmp_path)
+
+    def old_headers(ws):
+        for col, h in enumerate(["Set", "Position", "Question No", "A", "B", "C", "D", "Answer"], 1):
+            ws.cell(row=3, column=col, value=h)
+        ws.delete_cols(9, 3)
+
+    _edit_set_map(path, old_headers)
+    assert read_set_map(str(path)) == sets

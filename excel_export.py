@@ -723,36 +723,53 @@ def create_formatted_excel(
     return output.getvalue()
 
 
-def _write_set_map_sheet(wb, set_map: SetMap, seed: Optional[int]) -> None:
-    """Set_Map: for each set and position, the bank question and which bank option sits in each slot."""
+def _write_set_map_sheet(wb, set_map: SetMap, question_bank: FullQuestionBank,
+                         seed: Optional[int]) -> None:
+    """
+    Set_Map: for each set and position, the bank question, which bank option sits in each
+    slot, the correct letter on that set's paper and in the bank, and the question and
+    correct-answer text. Columns A-H are read back when scoring; keep them in place.
+    """
     header_fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
     header_font_white = Font(bold=True, size=11, color="FFFFFF")
+    bank = {q.question_no: q for q in question_bank.get_all()}
 
     ws = wb.create_sheet(title=SET_MAP_SHEET)
     ws['A1'] = "Set Map (which bank question and option sits where)"
     ws['A1'].font = Font(bold=True, size=14)
-    ws.merge_cells('A1:H1')
+    ws.merge_cells('A1:K1')
     if seed is not None:
         ws['A2'] = f"Seed: {seed}"
         ws['A2'].font = Font(bold=True)
 
-    headers = ['Set', 'Position', 'Question No', 'A', 'B', 'C', 'D', 'Answer']
+    headers = ['Set', 'Set Position', 'Question Bank Number',
+               'Position A', 'Position B', 'Position C', 'Position D',
+               'Set Answer', 'Correct Answer', 'Question Text', 'Correct Answer Text']
     for col, h in enumerate(headers, 1):
         cell = ws.cell(row=SET_MAP_HEADER_ROW, column=col, value=h)
         cell.font = header_font_white
         cell.fill = header_fill
         cell.border = THIN_BORDER
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
     row = SET_MAP_HEADER_ROW + 1
     for label, positions in set_map.items():
         for position, p in enumerate(positions, 1):
-            values = [label, position, p.question_no, *p.slots, p.answer]
+            q = bank[p.question_no]
+            bank_letter = q.answer.strip().upper()
+            answer_text = getattr(q, f"option_{bank_letter.lower()}")
+            values = [label, position, p.question_no, *p.slots, p.answer,
+                      bank_letter, q.question_text, answer_text]
             for col, value in enumerate(values, 1):
                 cell = ws.cell(row=row, column=col, value=value)
                 cell.border = THIN_BORDER
-                cell.alignment = CENTER_ALIGN
+                cell.alignment = CENTER_ALIGN if col <= 9 else Alignment(vertical="center")
             row += 1
-    ws.column_dimensions['C'].width = 13
+    for col, width in {'B': 10, 'C': 14, 'D': 10, 'E': 10, 'F': 10, 'G': 10,
+                       'H': 10, 'I': 10, 'J': 60, 'K': 40}.items():
+        ws.column_dimensions[col].width = width
+    ws.row_dimensions[SET_MAP_HEADER_ROW].height = 30
+    ws.freeze_panes = f"A{SET_MAP_HEADER_ROW + 1}"
 
 
 def create_same_questions_excel(
@@ -782,7 +799,7 @@ def create_same_questions_excel(
         ws.page_setup.fitToHeight = 1
 
     _write_answer_key_sheet(wb, shuffled_matrix, variant_bank)
-    _write_set_map_sheet(wb, set_map, seed)
+    _write_set_map_sheet(wb, set_map, question_bank, seed)
     bank_summary_cached = _write_question_bank_sheet(wb, question_bank)
     _write_all_sets_sheet(wb, shuffled_matrix, variant_bank, widths, font_size, case_rows,
                           show_code=False)

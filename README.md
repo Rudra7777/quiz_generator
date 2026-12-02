@@ -96,11 +96,13 @@ total-questions input and difficulty step are hidden, since nothing is sampled.
 Papers number the questions Q1…Qn by position, with no bank numbers, so students cannot
 compare by question number. The Google Form needs answer columns `Q - 01 [Answer]` …
 `Q - n [Answer]` (n = the number of questions) plus `Question Set`. The papers file adds a
-**Set_Map** sheet (Set | Position | Question No | A | B | C | D | Answer) recording where
-each bank question and option sits in each set; Evaluate reads it to score, with no
+**Set_Map** sheet recording where each bank question and option sits in each set (Set |
+Set Position | Question Bank Number | Position A–D, the bank letter printed in each slot |
+Set Answer | Correct Answer, the bank's letter | Question Text | Correct Answer Text); Evaluate reads it to score, with no
 extra setting. The scoring report also gets an **As_Typed** sheet showing each student's
-answers as typed under **Paper Q1…Qn**, coloured against their set's key, with a grey
-**Bank Q** row under each student naming the Faculty_Report question at each position. It is a snapshot and does not update
+answers as typed under **Paper Q1…Qn**, coloured against their set's key, with two grey rows
+under each student: **Correct** (the right letter on their paper) and **Bank Q** (the
+Faculty_Report question at each position). Use it to answer a student's query. It is a snapshot and does not update
 when edited.
 
 Options stay in their slot when shuffling would break them: "All of the above" and

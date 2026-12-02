@@ -230,7 +230,8 @@ def read_set_map(papers_path: str) -> Optional[SetMap]:
 
     header_row = next(
         (i for i, row in raw.iterrows()
-         if str(row[0]).strip() == "Set" and str(row[1]).strip() == "Position"),
+         if str(row[0]).strip() == "Set"
+         and str(row[1]).strip() in ("Position", "Set Position")),   # old and new headers
         None,
     )
     if header_row is None:
