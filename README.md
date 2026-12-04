@@ -97,8 +97,8 @@ Papers number the questions Q1…Qn by position, with no bank numbers, so studen
 compare by question number. The Google Form needs answer columns `Q - 01 [Answer]` …
 `Q - n [Answer]` (n = the number of questions) plus `Question Set`. The papers file adds a
 **Set_Map** sheet recording where each bank question and option sits in each set (Set |
-Set Position | Question Bank Number | Position A–D, the bank letter printed in each slot |
-Set Answer | Correct Answer, the bank's letter | Question Text | Correct Answer Text); Evaluate reads it to score, with no
+Set Position | Question Bank Number | Position A–D, the bank letter printed in each slot, the correct one in green |
+Set Answer | Question Bank Answer | Question Text | Correct Answer Text); Evaluate reads it to score, with no
 extra setting. The scoring report also gets an **As_Typed** sheet showing each student's
 answers as typed under **Paper Q1…Qn**, coloured against their set's key, with two grey rows
 under each student: **Correct** (the right letter on their paper) and **Bank Q** (the

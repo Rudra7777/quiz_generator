@@ -505,7 +505,7 @@ def test_set_map_shows_bank_answer_and_texts(bank20, tmp_path):
     assert [c.value for c in ws[3]] == [
         "Set", "Set Position", "Question Bank Number",
         "Position A", "Position B", "Position C", "Position D",
-        "Set Answer", "Correct Answer", "Question Text", "Correct Answer Text"]
+        "Set Answer", "Question Bank Answer", "Question Text", "Correct Answer Text"]
     bank = {q.question_no: q for q in bank20.get_all()}
     for values in ws.iter_rows(min_row=4, values_only=True):
         q = bank[values[2]]
@@ -514,6 +514,9 @@ def test_set_map_shows_bank_answer_and_texts(bank20, tmp_path):
         assert values[10] == getattr(q, f"option_{q.answer.lower()}")
         # the set's answer slot holds the bank's correct option
         assert values[3 + "ABCD".index(values[7])] == q.answer
+    for row in ws.iter_rows(min_row=4, max_col=8):
+        green = [c.column - 4 for c in row[3:7] if c.fill.fill_type == "solid"]
+        assert green == ["ABCD".index(row[7].value)]
 
 
 def test_old_set_map_headers_still_read(bank20, tmp_path):

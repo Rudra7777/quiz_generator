@@ -727,11 +727,12 @@ def _write_set_map_sheet(wb, set_map: SetMap, question_bank: FullQuestionBank,
                          seed: Optional[int]) -> None:
     """
     Set_Map: for each set and position, the bank question, which bank option sits in each
-    slot, the correct letter on that set's paper and in the bank, and the question and
+    slot (the correct one shaded green), the correct letter on that set's paper and in the bank, and the question and
     correct-answer text. Columns A-H are read back when scoring; keep them in place.
     """
     header_fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
     header_font_white = Font(bold=True, size=11, color="FFFFFF")
+    correct_fill = PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid")
     bank = {q.question_no: q for q in question_bank.get_all()}
 
     ws = wb.create_sheet(title=SET_MAP_SHEET)
@@ -744,7 +745,7 @@ def _write_set_map_sheet(wb, set_map: SetMap, question_bank: FullQuestionBank,
 
     headers = ['Set', 'Set Position', 'Question Bank Number',
                'Position A', 'Position B', 'Position C', 'Position D',
-               'Set Answer', 'Correct Answer', 'Question Text', 'Correct Answer Text']
+               'Set Answer', 'Question Bank Answer', 'Question Text', 'Correct Answer Text']
     for col, h in enumerate(headers, 1):
         cell = ws.cell(row=SET_MAP_HEADER_ROW, column=col, value=h)
         cell.font = header_font_white
@@ -764,6 +765,8 @@ def _write_set_map_sheet(wb, set_map: SetMap, question_bank: FullQuestionBank,
                 cell = ws.cell(row=row, column=col, value=value)
                 cell.border = THIN_BORDER
                 cell.alignment = CENTER_ALIGN if col <= 9 else Alignment(vertical="center")
+            # Green on the Position A-D cell that holds the correct option.
+            ws.cell(row=row, column=4 + "ABCD".index(p.answer)).fill = correct_fill
             row += 1
     for col, width in {'B': 10, 'C': 14, 'D': 10, 'E': 10, 'F': 10, 'G': 10,
                        'H': 10, 'I': 10, 'J': 60, 'K': 40}.items():
