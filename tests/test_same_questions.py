@@ -529,3 +529,28 @@ def test_old_set_map_headers_still_read(bank20, tmp_path):
 
     _edit_set_map(path, old_headers)
     assert read_set_map(str(path)) == sets
+
+
+def test_paper_shows_set_label_in_column_a_and_hides_empty_columns(bank20, tmp_path):
+    _, path = _papers_file(bank20, tmp_path)
+    wb = load_workbook(path)
+    for name in ("S-01", "All_Sets"):
+        ws = wb[name]
+        assert ws["A1"].value == "S-01"
+        assert ws.column_dimensions["B"].hidden and ws.column_dimensions["C"].hidden
+        assert all(ws.cell(row=r, column=c).value != "QSet:"
+                   for r in range(1, ws.max_row + 1) for c in (1, 2, 3))
+
+
+def test_question_bank_sheet_shows_answer_spread_in_the_papers(bank20, tmp_path):
+    sets, path = _papers_file(bank20, tmp_path, num_sets=64, seed=5)
+    ws = load_workbook(path)["Question_Bank"]
+    assert ws["J3"].value.startswith("In the papers")
+    assert [ws.cell(row=4, column=c).value for c in range(10, 16)] == [
+        "Difficulty / Correct option", "A", "B", "C", "D", "Total"]
+    totals = [ws.cell(row=8, column=c).value for c in range(11, 15)]
+    expected = Counter(p.answer for ps in sets.values() for p in ps)
+    assert totals == [expected[letter] for letter in "ABCD"]
+    assert ws.cell(row=8, column=15).value == 64 * 20
+    hard = sum(ws.cell(row=5, column=c).value for c in range(11, 15))
+    assert hard == 64 * sum(1 for q in bank20.get_all() if q.difficulty == "hard")

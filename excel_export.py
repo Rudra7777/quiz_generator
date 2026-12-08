@@ -216,15 +216,21 @@ def _write_set_block(
     the questions, under a 'Case Study' heading.
 
     `show_code=False` leaves the printed QCd column (C) empty, header included, so a
-    paper does not reveal bank numbers; hidden column B still holds them.
+    paper does not reveal bank numbers; hidden column B still holds them. The set
+    label then sits in column A, since the caller hides C as well.
     """
     font = Font(name="Calibri", size=font_size)
     bold = Font(name="Calibri", size=font_size, bold=True)
     qset_font = Font(name="Calibri", size=font_size, bold=True, color="FF0000")
 
-    # Set label, then blank Name / Roll No fields to fill in by hand
+    # Set label, then blank Name / Roll No fields to fill in by hand. Without bank
+    # numbers, columns B-C are hidden, so the label goes in A in place of 'QSet:'.
     for col in (1, 2, 3):
-        cell = ws.cell(row=top_row, column=col, value="QSet:" if col == 1 else label)
+        if show_code:
+            value = "QSet:" if col == 1 else label
+        else:
+            value = label if col == 1 else None
+        cell = ws.cell(row=top_row, column=col, value=value)
         cell.font = qset_font
         cell.fill = QSET_FILL
         cell.border = THIN_BORDER
@@ -322,6 +328,8 @@ def _set_print_layout(ws, widths: dict) -> None:
     # (see response_generator._attach_bank_no); faculty only want to see the
     # printed 'Q- 27' form in Col C, so hide B from view and from printouts.
     ws.column_dimensions['B'].hidden = True
+    if widths.get('C') == 0:   # Same Questions papers print no bank numbers
+        ws.column_dimensions['C'].hidden = True
 
     ws.page_setup.orientation = ws.ORIENTATION_PORTRAIT
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
@@ -775,6 +783,67 @@ def _write_set_map_sheet(wb, set_map: SetMap, question_bank: FullQuestionBank,
     ws.freeze_panes = f"A{SET_MAP_HEADER_ROW + 1}"
 
 
+def _write_papers_answer_summary(ws, set_map: SetMap, question_bank: FullQuestionBank) -> None:
+    """
+    Beside the bank's own summary grid, the same difficulty x correct-letter grid for
+    the printed papers: every set's correct letters counted together. The bank grid
+    shows the key as uploaded; this one shows what students actually get, after the
+    options were shuffled and balanced. Fixed values: it does not follow the filter.
+    """
+    first_col = 10   # J, leaving I as a gap after the bank grid
+    levels = ["Hard", "Medium", "Easy"]
+    header_row = QB_SUMMARY_ROW + 1
+    difficulty = {q.question_no: q.difficulty.capitalize() for q in question_bank.get_all()}
+    counts = Counter(
+        (difficulty[p.question_no], p.answer) for positions in set_map.values() for p in positions
+    )
+
+    title = ws.cell(row=QB_SUMMARY_ROW, column=first_col,
+                    value="In the papers — correct letters across all sets")
+    title.font = Font(bold=True, italic=True)
+
+    for offset, label in enumerate(["Difficulty / Correct option", "A", "B", "C", "D", "Total"]):
+        cell = ws.cell(row=header_row, column=first_col + offset, value=label)
+        cell.font = Font(bold=True)
+        cell.fill = SUMMARY_FILL
+        cell.border = THIN_BORDER
+        cell.alignment = LEFT_ALIGN if offset == 0 else CENTER_ALIGN
+
+    grand_total = sum(counts.values())
+    letter_totals = {letter: sum(counts[(lv, letter)] for lv in levels) for letter in "ABCD"}
+    for offset, level in enumerate(levels + ["Total", "% of total"]):
+        row = header_row + 1 + offset
+        ws.cell(row=row, column=first_col, value=level).font = Font(bold=True)
+        for i, letter in enumerate("ABCD"):
+            if level in levels:
+                value = counts[(level, letter)]
+            elif level == "Total":
+                value = letter_totals[letter]
+            else:
+                value = letter_totals[letter] / grand_total if grand_total else 0
+            cell = ws.cell(row=row, column=first_col + 1 + i, value=value)
+            cell.alignment = CENTER_ALIGN
+            if level == "% of total":
+                cell.number_format = "0%"
+        if level in levels:
+            total = sum(counts[(level, letter)] for letter in "ABCD")
+        elif level == "Total":
+            total = grand_total
+        else:
+            total = 1 if grand_total else 0
+        total_cell = ws.cell(row=row, column=first_col + 5, value=total)
+        total_cell.font = Font(bold=True)
+        total_cell.alignment = CENTER_ALIGN
+        if level == "% of total":
+            total_cell.number_format = "0%"
+        for col in range(first_col, first_col + 6):
+            ws.cell(row=row, column=col).border = THIN_BORDER
+
+    ws.column_dimensions[get_column_letter(first_col)].width = 26
+    for col in range(first_col + 1, first_col + 6):
+        ws.column_dimensions[get_column_letter(col)].width = 9
+
+
 def create_same_questions_excel(
     set_map: SetMap,
     question_bank: FullQuestionBank,
@@ -794,6 +863,9 @@ def create_same_questions_excel(
 
     variant_bank, shuffled_matrix = variant_papers(question_bank, set_map)
     widths, font_size = _plan_set_layout(shuffled_matrix, variant_bank, case_paragraphs)
+    # The printed QCd column would be empty: hide it and give its width to the question.
+    widths['D'] += widths['C']
+    widths['C'] = 0
     case_rows = _case_rows(case_paragraphs, _visible_width(widths), font_size)
     for label, quiz in zip(set_map, shuffled_matrix):
         ws = wb.create_sheet(title=label)
@@ -804,6 +876,7 @@ def create_same_questions_excel(
     _write_answer_key_sheet(wb, shuffled_matrix, variant_bank)
     _write_set_map_sheet(wb, set_map, question_bank, seed)
     bank_summary_cached = _write_question_bank_sheet(wb, question_bank)
+    _write_papers_answer_summary(wb["Question_Bank"], set_map, question_bank)
     _write_all_sets_sheet(wb, shuffled_matrix, variant_bank, widths, font_size, case_rows,
                           show_code=False)
 
